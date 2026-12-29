@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orologio Pixel-Art con Operai</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      min-height: 100vh;
+      background: radial-gradient(circle at 50% 35%, #232834 0%, #101319 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      color: #e2e8f0;
+      padding: 16px;
+      overflow-x: hidden;
+    }
+
+    /* Modulo hardware stile display LCD su circuito */
+    .hardware-module {
+      position: relative;
+      background: linear-gradient(145deg, #2b2f38, #16181d);
+      padding: 14px 18px 18px 18px;
+      border-radius: 14px;
+      box-shadow:
+        0 25px 60px rgba(0, 0, 0, 0.78),
+        inset 0 1px 1px rgba(255, 255, 255, 0.14),
+        0 0 0 2px #0c0e12;
+      max-width: 100%;
+      width: 680px;
+    }
+
+    /* Linguetta PCB flessibile gialla/ambra sul lato destro */
+    .pcb-tab {
+      position: absolute;
+      right: -14px;
+      top: 18px;
+      bottom: 18px;
+      width: 16px;
+      background: linear-gradient(180deg, #e0911f, #b56a09);
+      border-radius: 0 6px 6px 0;
+      border: 1px solid #784303;
+      z-index: -1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 0;
+      box-shadow: 4px 6px 16px rgba(0, 0, 0, 0.55);
+    }
+
+    .pcb-hole {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #16181d;
+      border: 2px solid #f7c768;
+    }
+
+    /* Cornice interna dello schermo */
+    .lcd-bezel {
+      position: relative;
+      background: #0a0d12;
+      padding: 6px;
+      border-radius: 8px;
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.92);
+    }
+
+    /* Schermo LCD retroilluminato blu con effetto scanline */
+    .lcd-screen-wrapper {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      border-radius: 4px;
+      overflow: hidden;
+      background: #1d68b8;
+      cursor: pointer;
+      box-shadow:
+        inset 0 0 36px rgba(4, 24, 56, 0.78),
+        0 0 20px rgba(34, 146, 235, 0.25);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    /* Griglia sub-pixel LCD verticale e vignettatura */
+    .lcd-scanlines {
+      pointer-events: none;
+      position: absolute;
+      inset: 0;
+      background:
+        repeating-linear-gradient(
+          90deg,
+          rgba(0, 14, 34, 0.16) 0px,
+          rgba(0, 14, 34, 0.16) 1px,
+          transparent 1px,
+          transparent 3px
+        ),
+        repeating-linear-gradient(
+          0deg,
+          rgba(0, 10, 26, 0.08) 0px,
+          rgba(0, 10, 26, 0.08) 1px,
+          transparent 1px,
+          transparent 3px
+        ),
+        radial-gradient(
+          ellipse at center,
+          rgba(255, 255, 255, 0.07) 0%,
+          rgba(0, 14, 38, 0.34) 100%
+        );
+    }
+
+    /* Barra pulsanti sotto il display */
+    .controls-bar {
+      margin-top: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      align-items: center;
+      max-width: 680px;
+      width: 100%;
+    }
+
+    .btn {
+      background: linear-gradient(180deg, #2e3646 0%, #1e242f 100%);
+      color: #f1f5f9;
+      border: 1px solid #434f66;
+      border-radius: 8px;
+      padding: 10px 15px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    .btn:hover {
+      background: linear-gradient(180deg, #3a4458 0%, #262e3d 100%);
+      border-color: #607291;
+      transform: translateY(-1px);
+    }
+
+    .btn:active {
+      transform: translateY(1px);
+    }
+
+    .btn.active {
+      background: linear-gradient(180deg, #e0911f 0%, #b56a09 100%);
+      border-color: #f8be5c;
+      color: #ffffff;
+      box-shadow: 0 0 14px rgba(224, 145, 31, 0.45);
+    }
+
+    .status-pill {
+      font-size: 12px;
+      color: #94a3b8;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      padding: 9px 13px;
+      border-radius: 8px;
+      min-width: 205px;
+      text-align: center;
+    }
+
+    @media (max-width: 720px) {
+      .pcb-tab {
+        display: none;
+      }
+      .hardware-module {
+        padding: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="hardware-module">
+    <div class="pcb-tab">
+      <div class="pcb-hole"></div>
+      <div class="pcb-hole"></div>
+    </div>
+
+    <div class="lcd-bezel">
+      <div class="lcd-screen-wrapper" id="screenWrapper" title="Clicca sullo schermo per avanzare di 1 minuto">
+        <canvas id="clockCanvas" width="240" height="180"></canvas>
+        <div class="lcd-scanlines"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="controls-bar">
+    <button class="btn" id="btnPlusOne" type="button">
+      <span>⏭️</span> Avanza +1 Minuto
+    </button>
+    <button class="btn" id="btnDemo" type="button">
+      <span>⚡</span> Modalità Demo (Veloce)
+    </button>
+    <button class="btn" id="btnRealTime" type="button">
+      <span>🕒</span> Sincronizza Ora Reale
+    </button>
+    <div class="status-pill" id="statusBadge">Sincronizzato con l'ora locale</div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const canvas = document.getElementById('clockCanvas');
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+
+      // Griglia logica intera unificata 240x180: ogni pixel di cifre, segmenti, scale e operai coincide al 100%
+      const W = 240;
+      const H = 180;
+      const FLOOR_Y = 162; // Piano di calpestio esatto degli operai
+
+      // Palette fedelissima allo schermo LCD retrò
+      const PALETTE = {
+        bgTop: '#1d68b8',
+        bgMid: '#2b82d6',
+        bgBot: '#155499',
+        segLit: '#f7e29c',
+        segLitCore: '#fff3c4',
+        segBorder: '#d9be6c',
+        miniWhite: '#f4f8fc',
+        floorBlue: '#134e91',
+        floorWhite: '#ebf3fa',
+        ladderRail: '#7cc0ff',
+        ladderRung: '#d6ecff',
+        helmet: '#ffd43b',
+        helmetDark: '#d99b16',
+        skin: '#ffcca6',
+        shirtWhite: '#f8fafc',
+        overallsBlue: '#1e3a8a',
+        boots: '#1e293b'
+      };
+
+      // Mappa standard a 7 segmenti:
+      // 0: alto, 1: alto-dx, 2: basso-dx, 3: basso, 4: basso-sx, 5: alto-sx, 6: centro
+      const DIGIT_MAP = [
+        [true,  true,  true,  true,  true,  true,  false], // 0
+        [false, true,  true,  false, false, false, false], // 1
+        [true,  true,  false, true,  true,  false, true ], // 2
+        [true,  true,  true,  true,  false, false, true ], // 3
+        [false, true,  true,  false, false, true,  true ], // 4
+        [true,  false, true,  true,  false, true,  true ], // 5
+        [true,  false, true,  true,  true,  true,  true ], // 6
+        [true,  true,  true,  false, false, false, false], // 7
+        [true,  true,  true,  true,  true,  true,  true ], // 8
+        [true,  true,  true,  true,  false, true,  true ]  // 9
+      ];
+
+      // Geometria intera esatta delle 4 cifre sul display 240x180
+      // Larghezza cifra = T + L + T = 5 + 22 + 5 = 32 px
+      // Altezza cifra   = T + L + T + L + T = 5 + 22 + 5 + 22 + 5 = 59 px
+      const DIGIT_X = [32, 74, 134, 176];
+      const DIGIT_Y = 54;
+      const SEG_L = 22; // Lunghezza segmento (intero)
+      const SEG_T = 5;  // Spessore segmento (intero)
+
+      // Matrice 4x7 dei segmenti attualmente montati sul display
+      const displayedSegments = [
+        [false, false, false, false, false, false, false],
+        [false, false, false, false, false, false, false],
+        [false, false, false, false, false, false, false],
+        [false, false, false, false, false, false, false]
+      ];
+
+      // Stato dell'orologio
+      let isDemoMode = false;
+      let demoIntervalId = null;
+      let minuteOffset = 0;
+      let targetHours = 0;
+      let targetMinutes = 0;
+      let lastSystemMinuteKey = '';
+
+      // Operai attivi
+      const activeWorkers = [];
+
+      // Riferimenti UI
+      const btnPlusOne = document.getElementById('btnPlusOne');
+      const btnDemo = document.getElementById('btnDemo');
+      const btnRealTime = document.getElementById('btnRealTime');
+      const screenWrapper = document.getElementById('screenWrapper');
+      const statusBadge = document.getElementById('statusBadge');
+
+      /**
+       * Calcola l'orario corrente (reale + eventuale offset simulato)
+       */
+      function computeCurrentTime() {
+        const now = new Date();
+        const shifted = new Date(now.getTime() + minuteOffset * 60000);
+        return {
+          hours: shifted.getHours(),
+          minutes: shifted.getMinutes(),
+          seconds: shifted.getSeconds()
+        };
+      }
+
+      /**
+       * Converte ore e minuti nelle 4 cifre [H1, H2, M1, M2]
+       */
+      function getDigitsArray(h, m) {
+        return [
+          Math.floor(h / 10),
+          h % 10,
+          Math.floor(m / 10),
+          m % 10
+        ];
+      }
+
+      /**
+       * Restituisce il bounding box intero ESATTO (x, y, w, h, centerX, centerY, isHorizontal)
+       * dello slot di segmento (digitIdx, segIdx). Questa funzione è l'UNICA fonte di verità
+       * sia per disegnare la cifra sia per posizionare il pezzo nelle mani dell'operaio!
+       */
+      function getSegmentSlotRect(digitIdx, segIdx) {
+        const bx = DIGIT_X[digitIdx];
+        const by = DIGIT_Y;
+        const L = SEG_L;
+        const T = SEG_T;
+
+        let x = 0;
+        let y = 0;
+        let w = 0;
+        let h = 0;
+        let isHorizontal = true;
+
+        switch (segIdx) {
+          case 0: // Alto orizzontale
+            x = bx + T;
+            y = by;
+            w = L;
+            h = T;
+            isHorizontal = true;
+            break;
+          case 1: // Alto-destra verticale
+            x = bx + T + L;
+            y = by + T;
+            w = T;
+            h = L;
+            isHorizontal = false;
+            break;
+          case 2: // Basso-destra verticale
+            x = bx + T + L;
+            y = by + T * 2 + L;
+            w = T;
+            h = L;
+            isHorizontal = false;
+            break;
+          case 3: // Basso orizzontale
+            x = bx + T;
+            y = by + T * 2 + L * 2;
+            w = L;
+            h = T;
+            isHorizontal = true;
+            break;
+          case 4: // Basso-sinistra verticale
+            x = bx;
+            y = by + T * 2 + L;
+            w = T;
+            h = L;
+            isHorizontal = false;
+            break;
+          case 5: // Alto-sinistra verticale
+            x = bx;
+            y = by + T;
+            w = T;
+            h = L;
+            isHorizontal = false;
+            break;
+          case 6: // Centro orizzontale
+          default:
+            x = bx + T;
+            y = by + T + L;
+            w = L;
+            h = T;
+            isHorizontal = true;
+            break;
+        }
+
+        return {
+          x,
+          y,
+          w,
+          h,
+          isHorizontal,
+          centerX: Math.floor(x + w / 2),
+          centerY: Math.floor(y + h / 2)
+        };
+      }
+
+      /**
+       * Calcola l'allineamento perfetto tra operaio, scala e slot del segmento:
+       * - Quando l'operaio è a quota `targetClimbY`, le sue mani sollevate si trovano
+       *   esattamente all'altezza di presa del segmento, in modo che il pezzo portato
+       *   coincida al singolo pixel con `slot.x, slot.y` senza alcun salto!
+       */
+      function getAlignedWorkGeometry(digitIdx, segIdx) {
+        const slot = getSegmentSlotRect(digitIdx, segIdx);
+
+        // Quando l'operaio porta un segmento sopra/davanti a sé:
+        // - Se orizzontale (22x5): il suo angolo top-left rispetto al piedi (wx, wy) è (wx - 11, wy - 22)
+        //   Quindi per avere (wx - 11 === slot.x) e (wy - 22 === slot.y):
+        //   wx = slot.x + 11  (= slot.centerX!)
+        //   wy = slot.y + 22
+        // - Se verticale (5x22): l'operaio lo regge centrato sul corpo con angolo top-left a (wx - 2, wy - 36)
+        //   Quindi per avere (wx - 2 === slot.x) e (wy - 36 === slot.y):
+        //   wx = slot.x + 2   (= slot.centerX!)
+        //   wy = slot.y + 36
+        const carryOffsetX = slot.isHorizontal ? -11 : -2;
+        const carryOffsetY = slot.isHorizontal ? -22 : -36;
+
+        const targetWorkerX = slot.x - carryOffsetX; // Coincide sempre con slot.centerX!
+        const targetClimbY = Math.min(FLOOR_Y, slot.y - carryOffsetY);
+
+        // Posizione scala: subito accanto allo slot verticale oppure centrata sotto lo slot orizzontale
+        let ladderX = targetWorkerX;
+        if (!slot.isHorizontal) {
+          // Per segmenti verticali, appoggia la scala sul lato esterno della cifra per non coprire il segmento
+          const isLeftSideOfDigit = (segIdx === 4 || segIdx === 5);
+          ladderX = isLeftSideOfDigit ? slot.x - 4 : slot.x + slot.w + 3;
+        }
+
+        const ladderTopY = Math.max(DIGIT_Y - 2, slot.y + Math.floor(slot.h / 2));
+
+        return {
+          slot,
+          carryOffsetX,
+          carryOffsetY,
+          targetWorkerX,
+          targetClimbY,
+          ladderX,
+          ladderTopY
+        };
+      }
+
+      /**
+       * Disegna un segmento esagonale smussato a 45° su coordinate intere esatte
+       */
+      function drawChamferedSegment(x, y, w, h, isHorizontal) {
+        const ix = Math.round(x);
+        const iy = Math.round(y);
+
+        ctx.fillStyle = PALETTE.segLit;
+        if (isHorizontal) {
+          // 22x5 smussato alle estremità sinistra e destra
+          ctx.fillRect(ix + 2, iy, w - 4, 1);
+          ctx.fillRect(ix + 1, iy + 1, w - 2, 1);
+          ctx.fillRect(ix, iy + 2, w, 1);
+          ctx.fillRect(ix + 1, iy + 3, w - 2, 1);
+          ctx.fillRect(ix + 2, iy + 4, w - 4, 1);
+          // Nucleo luminoso centrale
+          ctx.fillStyle = PALETTE.segLitCore;
+          ctx.fillRect(ix + 2, iy + 2, w - 4, 1);
+        } else {
+          // 5x22 smussato alle estremità superiore e inferiore
+          ctx.fillRect(ix + 2, iy, 1, h);
+          ctx.fillRect(ix + 1, iy + 1, 3, h - 2);
+          ctx.fillRect(ix, iy + 2, 5, h - 4);
+          // Nucleo luminoso centrale
+          ctx.fillStyle = PALETTE.segLitCore;
+          ctx.fillRect(ix + 2, iy + 2, 1, h - 4);
+        }
+      }
+
+      /**
+       * Classe Operaio con allineamento pixel-perfect
+       */
+      class Worker {
+        constructor(digitIdx, segIdx, action) {
+          this.digitIdx = digitIdx;
+          this.segIdx = segIdx;
+          this.action = action; // 'REMOVE' oppure 'ADD'
+
+          const geom = getAlignedWorkGeometry(digitIdx, segIdx);
+          this.slot = geom.slot;
+          this.carryOffsetX = geom.carryOffsetX;
+          this.carryOffsetY = geom.carryOffsetY;
+          this.targetWorkerX = geom.targetWorkerX;
+          this.targetClimbY = geom.targetClimbY;
+          this.ladderX = geom.ladderX;
+          this.ladderTopY = geom.ladderTopY;
+
+          // Cifre 0 e 1 (ore) servite da sinistra; cifre 2 e 3 (minuti) servite da destra
+          this.side = digitIdx < 2 ? -1 : 1;
+          this.x = this.side === -1 ? -22 : W + 22;
+          this.exitX = this.side === -1 ? -26 : W + 26;
+          this.y = FLOOR_Y;
+
+          this.hasLadder = true;
+          this.ladderPlaced = false;
+          this.carryingSegment = (action === 'ADD');
+
+          this.state = 'ENTER';
+          this.workTimer = 0;
+          this.animClock = Math.random() * 4;
+          this.facing = this.side === -1 ? 1 : -1;
+          this.done = false;
+        }
+
+        update(dt) {
+          if (this.done) return;
+
+          const speedBoost = isDemoMode ? 1.45 : 1.1;
+          const walkSpeed = 72 * speedBoost;
+          const climbSpeed = 62 * speedBoost;
+
+          this.animClock += dt * 10 * speedBoost;
+
+          switch (this.state) {
+            case 'ENTER': {
+              const dx = this.targetWorkerX - this.x;
+              if (Math.abs(dx) <= 1.5) {
+                this.x = this.targetWorkerX;
+                this.ladderPlaced = true;
+                this.state = 'CLIMB_UP';
+              } else {
+                this.facing = Math.sign(dx);
+                this.x += this.facing * walkSpeed * dt;
+              }
+              break;
+            }
+
+            case 'CLIMB_UP': {
+              if (this.y <= this.targetClimbY) {
+                this.y = this.targetClimbY;
+                this.x = this.targetWorkerX;
+                this.workTimer = isDemoMode ? 0.24 : 0.34;
+                if (this.action === 'REMOVE') {
+                  // Stacca immediatamente il segmento dal display e lo prende in mano
+                  // nelle identiche coordinate (slot.x, slot.y) -> ZERO salto!
+                  displayedSegments[this.digitIdx][this.segIdx] = false;
+                  this.carryingSegment = true;
+                  this.state = 'DETACH_HOLD';
+                } else {
+                  // Il segmento portato dall'operaio è già esattamente su (slot.x, slot.y):
+                  // lo fissa al display in questa posa allineata!
+                  this.state = 'ATTACH_HOLD';
+                }
+              } else {
+                this.y -= climbSpeed * dt;
+              }
+              break;
+            }
+
+            case 'DETACH_HOLD': {
+              this.workTimer -= dt;
+              if (this.workTimer <= 0) {
+                this.state = 'CLIMB_DOWN';
+              }
+              break;
+            }
+
+            case 'ATTACH_HOLD': {
+              this.workTimer -= dt;
+              if (this.workTimer <= 0) {
+                // Fissa definitivamente il segmento sul display e libera le mani
+                displayedSegments[this.digitIdx][this.segIdx] = true;
+                this.carryingSegment = false;
+                this.state = 'CLIMB_DOWN';
+              }
+              break;
+            }
+
+            case 'CLIMB_DOWN': {
+              if (this.y >= FLOOR_Y) {
+                this.y = FLOOR_Y;
+                this.ladderPlaced = false;
+                this.state = 'EXIT';
+              } else {
+                this.y += climbSpeed * dt;
+              }
+              break;
+            }
+
+            case 'EXIT': {
+              const dx = this.exitX - this.x;
+              if (Math.abs(dx) <= 2) {
+                this.x = this.exitX;
+                this.hasLadder = false;
+                this.carryingSegment = false;
+                this.done = true;
+              } else {
+                this.facing = Math.sign(dx);
+                this.x += this.facing * walkSpeed * dt;
+              }
+              break;
+            }
+          }
+        }
+
+        drawLadder(ctx) {
+          if (!this.hasLadder || this.done) return;
+
+          if (this.ladderPlaced) {
+            const lx = Math.round(this.ladderX) - 4;
+            const topY = Math.round(this.ladderTopY);
+            const botY = FLOOR_Y;
+
+            ctx.fillStyle = PALETTE.ladderRail;
+            ctx.fillRect(lx, topY, 1, botY - topY);
+            ctx.fillRect(lx + 7, topY, 1, botY - topY);
+
+            ctx.fillStyle = PALETTE.ladderRung;
+            for (let ry = botY - 5; ry > topY + 2; ry -= 6) {
+              ctx.fillRect(lx + 1, ry, 6, 1);
+            }
+          } else {
+            const lx = Math.round(this.x) - 12;
+            const ly = Math.round(this.y) - 9;
+
+            ctx.fillStyle = PALETTE.ladderRail;
+            ctx.fillRect(lx, ly, 24, 1);
+            ctx.fillRect(lx, ly + 4, 24, 1);
+
+            ctx.fillStyle = PALETTE.ladderRung;
+            for (let rx = lx + 3; rx < lx + 22; rx += 5) {
+              ctx.fillRect(rx, ly + 1, 1, 3);
+            }
+          }
+        }
+
+        drawWorker(ctx) {
+          if (this.done) return;
+
+          const wx = Math.round(this.x);
+          const wy = Math.round(this.y);
+          const frame = Math.floor(this.animClock) % 2;
+          const isWalking = this.state === 'ENTER' || this.state === 'EXIT';
+          const isClimbing = this.state === 'CLIMB_UP' || this.state === 'CLIMB_DOWN';
+          const isWorking = this.state === 'DETACH_HOLD' || this.state === 'ATTACH_HOLD';
+
+          // Ombra a terra
+          if (wy >= FLOOR_Y - 1) {
+            ctx.fillStyle = 'rgba(0, 18, 45, 0.35)';
+            ctx.fillRect(wx - 4, FLOOR_Y - 1, 8, 1);
+          }
+
+          // Gambe e scarponi
+          ctx.fillStyle = PALETTE.overallsBlue;
+          if (isWalking) {
+            const stride = frame === 0 ? -1 : 1;
+            ctx.fillRect(wx - 2 + stride, wy - 5, 2, 4);
+            ctx.fillRect(wx + 1 - stride, wy - 5, 2, 4);
+            ctx.fillStyle = PALETTE.boots;
+            ctx.fillRect(wx - 2 + stride, wy - 1, 2, 1);
+            ctx.fillRect(wx + 1 - stride, wy - 1, 2, 1);
+          } else if (isClimbing) {
+            const ly = frame === 0 ? -6 : -4;
+            const ry = frame === 0 ? -4 : -6;
+            ctx.fillRect(wx - 2, wy + ly, 2, 4);
+            ctx.fillRect(wx + 1, wy + ry, 2, 4);
+          } else {
+            ctx.fillRect(wx - 2, wy - 5, 2, 4);
+            ctx.fillRect(wx + 1, wy - 5, 2, 4);
+            ctx.fillStyle = PALETTE.boots;
+            ctx.fillRect(wx - 3, wy - 1, 3, 1);
+            ctx.fillRect(wx + 1, wy - 1, 3, 1);
+          }
+
+          // Maglia bianca e salopette blu
+          ctx.fillStyle = PALETTE.shirtWhite;
+          ctx.fillRect(wx - 3, wy - 10, 6, 5);
+          ctx.fillStyle = PALETTE.overallsBlue;
+          ctx.fillRect(wx - 2, wy - 8, 4, 3);
+
+          // Braccia
+          ctx.fillStyle = PALETTE.shirtWhite;
+          if (this.carryingSegment) {
+            // Braccia sollevate che reggono il segmento esattamente alla sua base
+            const armTopY = wy + this.carryOffsetY + this.slot.h;
+            const armHeight = Math.max(4, (wy - 9) - armTopY);
+            ctx.fillRect(wx - 4, armTopY, 1, armHeight);
+            ctx.fillRect(wx + 3, armTopY, 1, armHeight);
+            ctx.fillStyle = PALETTE.skin;
+            ctx.fillRect(wx - 4, armTopY - 1, 1, 2);
+            ctx.fillRect(wx + 3, armTopY - 1, 1, 2);
+          } else if (isClimbing) {
+            const la = frame === 0 ? -13 : -10;
+            const ra = frame === 0 ? -10 : -13;
+            ctx.fillRect(wx - 4, wy + la, 1, 4);
+            ctx.fillRect(wx + 3, wy + ra, 1, 4);
+          } else {
+            ctx.fillRect(wx - 4, wy - 10, 1, 4);
+            ctx.fillRect(wx + 3, wy - 10, 1, 4);
+          }
+
+          // Viso
+          ctx.fillStyle = PALETTE.skin;
+          ctx.fillRect(wx - 2, wy - 14, 4, 4);
+
+          if (!isClimbing && !isWorking) {
+            ctx.fillStyle = '#0f172a';
+            const eyeX = this.facing >= 0 ? wx + 1 : wx - 2;
+            ctx.fillRect(eyeX, wy - 13, 1, 1);
+          }
+
+          // Caschetto giallo da cantiere
+          ctx.fillStyle = PALETTE.helmet;
+          ctx.fillRect(wx - 3, wy - 16, 6, 2);
+          ctx.fillRect(wx - 2, wy - 17, 4, 1);
+          ctx.fillStyle = PALETTE.helmetDark;
+          ctx.fillRect(this.facing >= 0 ? wx - 3 : wx - 4, wy - 15, 7, 1);
+
+          // Segmento trasportato: in fase di posa/distacco è bloccato esattamente su (slot.x, slot.y)
+          if (this.carryingSegment) {
+            const segDrawX = isWorking ? this.slot.x : wx + this.carryOffsetX;
+            const segDrawY = isWorking ? this.slot.y : wy + this.carryOffsetY;
+            drawChamferedSegment(
+              segDrawX,
+              segDrawY,
+              this.slot.w,
+              this.slot.h,
+              this.slot.isHorizontal
+            );
+
+            // Piccola scintilla di fissaggio quando il pezzo è in posa
+            if (isWorking && frame === 0) {
+              ctx.fillStyle = PALETTE.segLitCore;
+              ctx.fillRect(this.slot.centerX - 3, this.slot.centerY - 3, 1, 1);
+              ctx.fillRect(this.slot.centerX + 3, this.slot.centerY + 2, 1, 1);
+            }
+          }
+        }
+      }
+
+      /**
+       * Disegna una cifra grande a 7 segmenti usando esattamente le stesse coordinate di getSegmentSlotRect
+       */
+      function drawBigDigit(digitIdx) {
+        const segs = displayedSegments[digitIdx];
+        for (let s = 0; s < 7; s++) {
+          if (segs[s]) {
+            const slot = getSegmentSlotRect(digitIdx, s);
+            drawChamferedSegment(slot.x, slot.y, slot.w, slot.h, slot.isHorizontal);
+          }
+        }
+      }
+
+      /**
+       * Mini font pixel-art 3x5 per il saluto dinamico bianco in alto al centro
+       */
+      const MINI_FONT = {
+        'A': ['010', '101', '111', '101', '101'],
+        'B': ['110', '101', '110', '101', '110'],
+        'C': ['011', '100', '100', '100', '011'],
+        'D': ['110', '101', '101', '101', '110'],
+        'E': ['111', '100', '110', '100', '111'],
+        'F': ['111', '100', '110', '100', '100'],
+        'G': ['011', '100', '101', '101', '011'],
+        'H': ['101', '101', '111', '101', '101'],
+        'I': ['111', '010', '010', '010', '111'],
+        'L': ['100', '100', '100', '100', '111'],
+        'M': ['101', '111', '111', '101', '101'],
+        'N': ['101', '111', '111', '111', '101'],
+        'O': ['111', '101', '101', '101', '111'],
+        'P': ['110', '101', '110', '100', '100'],
+        'R': ['110', '101', '110', '101', '101'],
+        'S': ['011', '100', '010', '001', '110'],
+        'T': ['111', '010', '010', '010', '010'],
+        'U': ['101', '101', '101', '101', '111'],
+        'V': ['101', '101', '101', '101', '010'],
+        'Z': ['111', '001', '010', '100', '111'],
+        ' ': ['000', '000', '000', '000', '000']
+      };
+
+      function getGreetingByHour(h) {
+        if (h >= 5 && h < 12) return 'BUONGIORNO';
+        if (h >= 12 && h < 18) return 'BUON POMERIGGIO';
+        if (h >= 18 && h < 22) return 'BUONASERA';
+        return 'BUONANOTTE';
+      }
+
+      function drawTopGreeting(h) {
+        const text = getGreetingByHour(h);
+        const scale = 2;
+        const charW = 3 * scale;
+        const gap = 1 * scale;
+        const totalW = text.length * charW + (text.length - 1) * gap;
+        let startX = Math.floor((W - totalW) / 2);
+        const startY = 14;
+
+        ctx.fillStyle = PALETTE.miniWhite;
+        for (let i = 0; i < text.length; i++) {
+          const ch = text[i];
+          const glyph = MINI_FONT[ch];
+          if (glyph) {
+            for (let r = 0; r < 5; r++) {
+              for (let c = 0; c < 3; c++) {
+                if (glyph[r][c] === '1') {
+                  ctx.fillRect(startX + c * scale, startY + r * scale, scale, scale);
+                }
+              }
+            }
+          }
+          startX += charW + gap;
+        }
+      }
+
+      /**
+       * Disegna lo sfondo LCD blu e la trave pavimentata a strisce diagonali bianche e blu
+       */
+      function drawEnvironment() {
+        const grad = ctx.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0, PALETTE.bgTop);
+        grad.addColorStop(0.55, PALETTE.bgMid);
+        grad.addColorStop(1, PALETTE.bgBot);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Trave del pavimento a strisce diagonali
+        const beamH = 8;
+        ctx.fillStyle = PALETTE.floorBlue;
+        ctx.fillRect(0, FLOOR_Y, W, beamH);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, FLOOR_Y, W, beamH);
+        ctx.clip();
+
+        ctx.fillStyle = PALETTE.floorWhite;
+        for (let sx = -16; sx < W + 16; sx += 11) {
+          ctx.beginPath();
+          ctx.moveTo(sx, FLOOR_Y + beamH);
+          ctx.lineTo(sx + 5, FLOOR_Y + beamH);
+          ctx.lineTo(sx + 10, FLOOR_Y);
+          ctx.lineTo(sx + 5, FLOOR_Y);
+          ctx.closePath();
+          ctx.fill();
+        }
+        ctx.restore();
+
+        ctx.fillStyle = '#0a3b7a';
+        ctx.fillRect(0, FLOOR_Y - 1, W, 1);
+        ctx.fillRect(0, FLOOR_Y + beamH, W, 2);
+      }
+
+      /**
+       * Assegna gli operai necessari per allineare displayedSegments all'orario target
+       */
+      function reconcileSegmentsWithTarget() {
+        const desiredDigits = getDigitsArray(targetHours, targetMinutes);
+
+        const busyWorkers = activeWorkers.filter(w => !w.done && w.state !== 'EXIT');
+        if (busyWorkers.length >= 4) return;
+
+        // Prima gestisce le rimozioni, poi le aggiunte, evitando conflitti di spazio
+        const phases = ['REMOVE', 'ADD'];
+        for (const phase of phases) {
+          for (let d = 0; d < 4; d++) {
+            const desiredSegs = DIGIT_MAP[desiredDigits[d]];
+            for (let s = 0; s < 7; s++) {
+              const currentLit = displayedSegments[d][s];
+              const targetLit = desiredSegs[s];
+              if (currentLit === targetLit) continue;
+
+              const neededAction = currentLit ? 'REMOVE' : 'ADD';
+              if (neededAction !== phase) continue;
+
+              const alreadyAssigned = activeWorkers.some(
+                w => !w.done && w.digitIdx === d && w.segIdx === s
+              );
+              if (alreadyAssigned) continue;
+
+              const geom = getAlignedWorkGeometry(d, s);
+              const laneOccupied = activeWorkers.some(
+                w => !w.done && w.state !== 'EXIT' && Math.abs(w.targetWorkerX - geom.targetWorkerX) < 12
+              );
+              if (laneOccupied) continue;
+
+              activeWorkers.push(new Worker(d, s, neededAction));
+
+              if (activeWorkers.filter(w => !w.done && w.state !== 'EXIT').length >= 4) {
+                return;
+              }
+            }
+          }
+        }
+      }
+
+      /**
+       * Imposta l'orario iniziale al caricamento
+       */
+      function initializeClock() {
+        const now = computeCurrentTime();
+        targetHours = now.hours;
+        targetMinutes = now.minutes;
+        lastSystemMinuteKey = `${targetHours}:${targetMinutes}`;
+
+        const initialDigits = getDigitsArray(targetHours, targetMinutes);
+        for (let d = 0; d < 4; d++) {
+          displayedSegments[d] = [...DIGIT_MAP[initialDigits[d]]];
+        }
+      }
+
+      function stepMinuteForward() {
+        minuteOffset += 1;
+        const updated = computeCurrentTime();
+        targetHours = updated.hours;
+        targetMinutes = updated.minutes;
+        lastSystemMinuteKey = `${targetHours}:${targetMinutes}`;
+        reconcileSegmentsWithTarget();
+        updateStatusLabel();
+      }
+
+      function resetToRealTime() {
+        minuteOffset = 0;
+        if (isDemoMode) {
+          toggleDemoMode(false);
+        }
+        const now = computeCurrentTime();
+        targetHours = now.hours;
+        targetMinutes = now.minutes;
+        lastSystemMinuteKey = `${targetHours}:${targetMinutes}`;
+        reconcileSegmentsWithTarget();
+        updateStatusLabel();
+      }
+
+      function toggleDemoMode(forceState) {
+        isDemoMode = typeof forceState === 'boolean' ? forceState : !isDemoMode;
+        btnDemo.classList.toggle('active', isDemoMode);
+
+        if (demoIntervalId !== null) {
+          clearInterval(demoIntervalId);
+          demoIntervalId = null;
+        }
+
+        if (isDemoMode) {
+          stepMinuteForward();
+          demoIntervalId = setInterval(stepMinuteForward, 5000);
+        }
+        updateStatusLabel();
+      }
+
+      function updateStatusLabel() {
+        const workingCount = activeWorkers.filter(w => !w.done).length;
+        if (workingCount > 0) {
+          statusBadge.textContent = `Operai al lavoro (${workingCount})...`;
+        } else if (isDemoMode) {
+          statusBadge.textContent = 'Demo attiva (+1 min ogni 5s)';
+        } else if (minuteOffset !== 0) {
+          statusBadge.textContent = `Ora simulata (${String(targetHours).padStart(2, '0')}:${String(targetMinutes).padStart(2, '0')})`;
+        } else {
+          statusBadge.textContent = "Sincronizzato con l'ora locale";
+        }
+      }
+
+      btnPlusOne.addEventListener('click', stepMinuteForward);
+      screenWrapper.addEventListener('click', stepMinuteForward);
+      btnDemo.addEventListener('click', () => toggleDemoMode());
+      btnRealTime.addEventListener('click', resetToRealTime);
+
+      let lastTimestamp = 0;
+
+      function frameLoop(timestamp) {
+        if (!lastTimestamp) lastTimestamp = timestamp;
+        const dt = Math.min(0.05, (timestamp - lastTimestamp) / 1000);
+        lastTimestamp = timestamp;
+
+        const current = computeCurrentTime();
+        const key = `${current.hours}:${current.minutes}`;
+        if (key !== lastSystemMinuteKey) {
+          lastSystemMinuteKey = key;
+          targetHours = current.hours;
+          targetMinutes = current.minutes;
+        }
+
+        reconcileSegmentsWithTarget();
+
+        for (let i = activeWorkers.length - 1; i >= 0; i--) {
+          activeWorkers[i].update(dt);
+          if (activeWorkers[i].done) {
+            activeWorkers.splice(i, 1);
+          }
+        }
+
+        drawEnvironment();
+
+        const colonBlink = current.seconds % 2 === 0;
+        drawTopGreeting(targetHours);
+
+        for (let d = 0; d < 4; d++) {
+          drawBigDigit(d);
+        }
+
+        // Due punti centrali allineati alla griglia
+        if (colonBlink) {
+          ctx.fillStyle = PALETTE.segLit;
+          ctx.fillRect(117, 73, 5, 5);
+          ctx.fillRect(117, 94, 5, 5);
+        }
+
+        // Disegna prima tutte le scale e poi gli operai
+        for (const worker of activeWorkers) {
+          worker.drawLadder(ctx);
+        }
+        for (const worker of activeWorkers) {
+          worker.drawWorker(ctx);
+        }
+
+        updateStatusLabel();
+        requestAnimationFrame(frameLoop);
+      }
+
+      initializeClock();
+      requestAnimationFrame(frameLoop);
+    })();
+  </script>
+</body>
+</html>
