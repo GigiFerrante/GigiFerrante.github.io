@@ -23,4 +23,6 @@ Football - <a href="https://gigiferrante.github.io/football">Game</a>
 
 <a href="https://gigiferrante.github.io/clock/">The Living Clock Project</a>
 
+<a href="https://gigiferrante.github.io/orologio-pixart/">Orologio in stile Pixel Art</a>
+
 
